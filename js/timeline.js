@@ -203,38 +203,70 @@ function stripBadEdges(ptsC) {
   return start === 0 && end === ptsC.length ? ptsC : ptsC.slice(start, end);
 }
 
+const EMPTY_TIMELINE_ERROR =
+  "This Timeline.json file is empty — it has no saved location history. Google Maps Timeline was likely never turned on for this account (or its history was cleared/auto-deleted).";
+const UNSUPPORTED_FORMAT_ERROR =
+  "Unsupported JSON format. Please upload a Google Maps Timeline.json file (containing \"semanticSegments\" or \"timelineObjects\").";
+
 function extractRawRecords(full) {
-  if (!full || typeof full !== "object" || Array.isArray(full)) {
+  if (!full || typeof full !== "object") {
     throw new Error("This file isn't a valid JSON object. Please select your Google Maps Timeline.json export.");
   }
+
+  const isArray = Array.isArray(full);
+  if (isArray && full.length === 0) {
+    throw new Error(EMPTY_TIMELINE_ERROR);
+  }
+
+  const isIosSegmentArray =
+    isArray &&
+    full.some(
+      (s) =>
+        s &&
+        typeof s === "object" &&
+        !Array.isArray(s) &&
+        ("startTime" in s || "activity" in s || "visit" in s || "timelinePath" in s)
+    );
 
   const activities = [];
   const gpsRaw = []; // [tSec, lat, lon]
   let format = "unknown";
 
-  const hasSemanticSegments = Array.isArray(full.semanticSegments);
-  const hasTimelineObjects = Array.isArray(full.timelineObjects);
-  const hasRawSignals = Array.isArray(full.rawSignals);
+  const segments = isIosSegmentArray
+    ? full
+    : !isArray && Array.isArray(full.semanticSegments)
+      ? full.semanticSegments
+      : null;
+  const hasTimelineObjects = !isArray && Array.isArray(full.timelineObjects);
+  const hasRawSignals = !isArray && Array.isArray(full.rawSignals);
   const hasLocationProfile =
+    !isArray &&
     Boolean(full.userLocationProfile) &&
     typeof full.userLocationProfile === "object" &&
     !Array.isArray(full.userLocationProfile);
 
-  if (hasSemanticSegments) {
+  if (segments) {
     format = "semanticSegments";
-    for (const s of full.semanticSegments) {
+    for (const s of segments) {
       if (!s || typeof s !== "object") continue;
       if (Array.isArray(s.timelinePath)) {
+        const segStart = parseTimestamp(s.startTime);
         for (const p of s.timelinePath) {
           const ll = parseLatLng(p && p.point);
-          const t = parseTimestamp(p && p.time);
+          const offsetMin = p && p.durationMinutesOffsetFromStartTime;
+          const t =
+            p && p.time != null
+              ? parseTimestamp(p.time)
+              : Number.isFinite(segStart) && offsetMin != null
+                ? segStart + Number(offsetMin) * 60
+                : NaN;
           if (ll && Number.isFinite(t)) gpsRaw.push([t, ll[0], ll[1]]);
         }
       }
       if (s.activity && s.startTime && s.endTime) {
         const a = s.activity;
-        const startLL = parseLatLng(a.start && a.start.latLng);
-        const endLL = parseLatLng(a.end && a.end.latLng);
+        const startLL = parseLatLng(typeof a.start === "string" ? a.start : a.start && a.start.latLng);
+        const endLL = parseLatLng(typeof a.end === "string" ? a.end : a.end && a.end.latLng);
         const t0 = parseTimestamp(s.startTime);
         const t1 = parseTimestamp(s.endTime);
         if (startLL && endLL && Number.isFinite(t0) && Number.isFinite(t1)) {
@@ -308,21 +340,17 @@ function extractRawRecords(full) {
   } else if (hasRawSignals || hasLocationProfile) {
     format = "semanticSegments";
   } else {
-    throw new Error(
-      "Unsupported JSON format. Please upload a Google Maps Timeline.json file (containing \"semanticSegments\" or \"timelineObjects\")."
-    );
+    throw new Error(UNSUPPORTED_FORMAT_ERROR);
   }
 
   if (!activities.length) {
     const hasAnyRecords =
-      (hasSemanticSegments && full.semanticSegments.length > 0) ||
+      (segments && segments.length > 0) ||
       (hasTimelineObjects && full.timelineObjects.length > 0) ||
       (hasRawSignals && full.rawSignals.length > 0);
 
     if (!hasAnyRecords) {
-      throw new Error(
-        "This Timeline.json file is empty — it has no saved location history. Google Maps Timeline was likely never turned on for this account (or its history was cleared/auto-deleted)."
-      );
+      throw new Error(EMPTY_TIMELINE_ERROR);
     }
 
     throw new Error(
