@@ -1,36 +1,42 @@
-# My Travel Year — Private Satellite Video Maker
+# My Travel Year
 
-A **100% client-side** website that lets your non-technical friends drop their Google Maps `Timeline.json` and download a 28-second vertical (9:16) H.264 `.mp4` satellite recap video — **no backend server, no uploads, no hosting bills**.
+Turn your Google Maps `Timeline.json` export into a 28-second vertical (9:16) satellite recap video — right in your browser.
 
-## Features
-- **Complete privacy:** `Timeline.json` is parsed, repaired, and rendered right inside the user's browser.
-- **Works worldwide:** Auto-detects median latitude (accurate Mercator scaling anywhere on Earth) and available years.
-- **Supports both Google Timeline formats:**
-  - Modern on-device exports (`semanticSegments` + optional clean `rawSignals`).
-  - Legacy Google Takeout exports (`timelineObjects` / `activitySegment`).
-- **Smart route repair:** Port of the despiking, stale-anchor stripping, and 2-tier personal route repair algorithm (single similar historical path + road-trace graph Dijkstra), plus smooth arc-length animation.
-- **Real `.mp4` output:** Uses WebCodecs `VideoEncoder` + vendored `mp4-muxer` (`vendor/mp4-muxer.mjs`) for crisp H.264 `.mp4` downloads ready for Reels, TikTok, and WhatsApp (with automatic `MediaRecorder` fallback).
+**Try it live:** https://m7md0010.github.io/my-travel-year/
+
+## How to use
+
+1. **Export your Timeline data:**
+   - **Android:** Settings → Location → Location services → Timeline → **Export Timeline data**.
+   - **iPhone:** Google Maps → profile picture → Your Timeline → `...` → Location & privacy settings → **Export Timeline data**.
+2. **Open the site** and drop `Timeline.json` onto the upload box.
+3. **Pick your year, title, and resolution**, then click **Generate Video (.mp4)** to render and download.
+
+## Privacy
+
+Everything runs locally in your browser with no backend server. Your `Timeline.json` is never uploaded anywhere; the only outbound requests are for Esri satellite map tiles.
+
+## What it does under the hood
+
+- Supports both modern on-device exports (`semanticSegments` + optional `rawSignals`) and legacy Google Takeout exports (`timelineObjects`).
+- Auto-detects median latitude so distance and speed calculations scale properly anywhere in the world.
+- Removes single-point GPS spikes and stale start/end jumps, then repairs missing-data gaps by matching against your own past routes and a grid-snapped graph of your recorded tracks.
+- Renders a 28-second animation at 30 fps (`1080×1920` or `720×1280`) on Canvas 2D with smooth arc-length playback and automatic monthly camera framing.
+- Encodes H.264 `.mp4` directly in the browser via WebCodecs and `mp4-muxer`, with an automatic `MediaRecorder` fallback for older browsers.
 
 ## Run locally
-Because ES modules require HTTP (not `file://`), start any static server in this folder:
+
+Since the app uses ES modules, serve it over HTTP instead of opening `index.html` directly:
 
 ```bash
-python -m http.server 8765
+git clone https://github.com/M7md0010/my-travel-year.git
+cd my-travel-year
+python -m http.server 8000
 ```
 
-Then open <http://localhost:8765/>.
+Open http://localhost:8000 in Chrome, Edge, or Safari.
 
-## Share with friends for free (30 seconds)
-Since this is pure static HTML/JS/CSS with zero backend:
-- **Netlify Drop:** Drag the whole `travel-video-web` folder onto <https://app.netlify.com/drop> and share the generated URL.
-- **GitHub Pages:** Push this folder to a GitHub repo and enable **Settings &rarr; Pages &rarr; Deploy from branch**.
-- **Cloudflare Pages / Vercel:** Connect the repo (or drag-and-drop deploy) with no build command and output directory `.`.
+## Credits
 
-## Files
-- `index.html` / `styles.css` — Friendly drag-and-drop UI with Android/iPhone export instructions.
-- `js/timeline.js` — Parser, despiking, 2-tier route repair, view framing, and scheduling (zero DOM dependencies).
-- `js/tiles.js` — Esri World Imagery CORS tile store with LRU cache, concurrency limit, retries, and fallback tile.
-- `js/renderer.js` — 28s Canvas 2D satellite animation renderer (1080×1920 & 720×1280).
-- `js/exporter.js` — WebCodecs H.264 MP4 encoder + `MediaRecorder` fallback.
-- `js/app.js` — UI wiring, live preview, progress/ETA, cancellation, and download handling.
-- `vendor/mp4-muxer.mjs` — Vendored `mp4-muxer@5.1.4` (no external JS CDN required).
+- Satellite imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community.
+- In-browser MP4 muxing: [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) (`vendor/mp4-muxer.mjs`).
