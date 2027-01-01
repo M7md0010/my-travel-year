@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Travel Year — Private Satellite Video Maker</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>My Travel Year</h1>
+          <p class="tagline">Turn your Google Maps Timeline into a shareable satellite recap video.</p>
+        </div>
+      </div>
+      <div class="privacy-badge" title="Processing happens locally in your browser via JavaScript and WebCodecs.">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span>100% Private — your file never leaves your device</span>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="controls-col">
+        <div class="card">
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload Timeline.json file">
+            <input id="fileInput" type="file" accept=".json,application/json" hidden />
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-title" id="dropzoneTitle">Drop your <code>Timeline.json</code> here</p>
+            <p class="dropzone-sub" id="dropzoneSub">or click to choose a file from your device (Android, iPhone, or Google Takeout)</p>
+          </div>
+
+          <details class="guide" id="exportGuide">
+            <summary>How to export <code>Timeline.json</code> from Google Maps</summary>
+            <div class="guide-body">
+              <div class="guide-block">
+                <h3>Android</h3>
+                <ol>
+                  <li>Open <strong>Settings</strong> &rarr; <strong>Location</strong> &rarr; <strong>Location services</strong> &rarr; <strong>Timeline</strong>.</li>
+                  <li>Tap <strong>Export Timeline data</strong>.</li>
+                  <li>Save <code>Timeline.json</code> to your phone (then send it to yourself or open this page on your phone).</li>
+                </ol>
+              </div>
+              <div class="guide-block">
+                <h3>iPhone (iOS)</h3>
+                <ol>
+                  <li>Open <strong>Google Maps</strong> &rarr; tap your profile picture &rarr; <strong>Your Timeline</strong>.</li>
+                  <li>Tap the <strong>&hellip;</strong> menu (top right) &rarr; <strong>Location &amp; privacy settings</strong>.</li>
+                  <li>Tap <strong>Export Timeline data</strong> and save <code>Timeline.json</code>.</li>
+                </ol>
+              </div>
+              <p class="guide-note">Older Google Takeout files (<code>Records.json</code> / <code>Semantic Location History</code>) with <code>timelineObjects</code> also work automatically.</p>
+            </div>
+          </details>
+        </div>
+
+        <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+
+        <div id="settingsCard" class="card settings-card" hidden>
+          <div class="card-head">
+            <h2>Video Settings</h2>
+            <span id="fileBadge" class="file-badge"></span>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>Year</span>
+              <select id="yearSelect"></select>
+            </label>
+
+            <label class="field">
+              <span>Video Quality</span>
+              <select id="qualitySelect">
+                <option value="1080" selected>1080&times;1920 Full HD (Best)</option>
+                <option value="720">720&times;1280 HD (Faster / Mobile)</option>
+              </select>
+            </label>
+
+            <label class="field field-full">
+              <span>Intro Title</span>
+              <input id="titleInput" type="text" maxlength="28" value="My Travels" placeholder="e.g. Egypt, Europe, My Travels" />
+            </label>
+          </div>
+
+          <label class="toggle-row">
+            <input id="repairToggle" type="checkbox" checked />
+            <div>
+              <strong>Repair missing GPS gaps using past routes</strong>
+              <span class="toggle-hint">Replaces straight missing-data lines with matching road traces from your own history and removes GPS spikes.</span>
+            </div>
+          </label>
+
+          <div class="stats-grid" id="statsGrid">
+            <div class="stat-box">
+              <span class="stat-label">Trips</span>
+              <strong id="statTrips">&mdash;</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Distance</span>
+              <strong id="statDistance">&mdash;</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Gaps Repaired</span>
+              <strong id="statRepaired">&mdash;</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Spikes Removed</span>
+              <strong id="statSpikes">&mdash;</strong>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="generateBtn" class="btn btn-primary" type="button">Generate Video (.mp4)</button>
+            <button id="previewBtn" class="btn btn-secondary" type="button">Live Preview</button>
+            <button id="cancelBtn" class="btn btn-danger" type="button" hidden>Cancel</button>
+          </div>
+
+          <div id="progressWrap" class="progress-wrap" hidden>
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="progressLabel">Preparing&hellip;</span>
+              <span id="progressEta"></span>
+            </div>
+          </div>
+
+          <p id="encoderNote" class="encoder-note"></p>
+        </div>
+      </section>
+
+      <section class="stage-col">
+        <div class="stage-card">
+          <div class="phone-frame">
+            <canvas id="renderCanvas" width="1080" height="1920"></canvas>
+            <video id="outputVideo" controls playsinline hidden></video>
+            <div id="stagePlaceholder" class="stage-placeholder">
+              <div class="placeholder-orbit" aria-hidden="true"></div>
+              <p class="placeholder-title">9:16 Satellite Preview</p>
+              <p class="placeholder-sub">Drop your <code>Timeline.json</code> to preview your animated year in full HD vertical format (ready for Reels, TikTok &amp; WhatsApp).</p>
+            </div>
+          </div>
+
+          <div id="downloadBar" class="download-bar" hidden>
+            <div class="download-info">
+              <strong id="downloadTitle">Your video is ready!</strong>
+              <span id="downloadMeta"></span>
+            </div>
+            <a id="downloadLink" class="btn btn-primary btn-download" download="my_travel_year.mp4">Download Video</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>Satellite imagery: Esri, Vantor, Earthstar Geographics, and the GIS User Community.</span>
+      <span>No uploads &bull; No tracking &bull; Runs locally in your browser.</span>
+    </footer>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

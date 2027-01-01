@@ -1,0 +1,9 @@
+# Local OS clutter
+.DS_Store
+Thumbs.db
+
+# Never commit personal location data or rendered videos
+Timeline.json
+*.mp4
+*.webm
+tiles/
