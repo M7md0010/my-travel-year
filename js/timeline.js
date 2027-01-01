@@ -204,7 +204,7 @@ function stripBadEdges(ptsC) {
 }
 
 function extractRawRecords(full) {
-  if (!full || typeof full !== "object") {
+  if (!full || typeof full !== "object" || Array.isArray(full)) {
     throw new Error("This file isn't a valid JSON object. Please select your Google Maps Timeline.json export.");
   }
 
@@ -212,7 +212,15 @@ function extractRawRecords(full) {
   const gpsRaw = []; // [tSec, lat, lon]
   let format = "unknown";
 
-  if (Array.isArray(full.semanticSegments)) {
+  const hasSemanticSegments = Array.isArray(full.semanticSegments);
+  const hasTimelineObjects = Array.isArray(full.timelineObjects);
+  const hasRawSignals = Array.isArray(full.rawSignals);
+  const hasLocationProfile =
+    Boolean(full.userLocationProfile) &&
+    typeof full.userLocationProfile === "object" &&
+    !Array.isArray(full.userLocationProfile);
+
+  if (hasSemanticSegments) {
     format = "semanticSegments";
     for (const s of full.semanticSegments) {
       if (!s || typeof s !== "object") continue;
@@ -247,7 +255,7 @@ function extractRawRecords(full) {
       }
     }
 
-    if (Array.isArray(full.rawSignals)) {
+    if (hasRawSignals) {
       for (const r of full.rawSignals) {
         const pos = r && r.position;
         if (!pos) continue;
@@ -257,7 +265,7 @@ function extractRawRecords(full) {
         if (ll && Number.isFinite(t)) gpsRaw.push([t, ll[0], ll[1]]);
       }
     }
-  } else if (Array.isArray(full.timelineObjects)) {
+  } else if (hasTimelineObjects) {
     format = "timelineObjects";
     for (const obj of full.timelineObjects) {
       const a = obj && obj.activitySegment;
@@ -297,6 +305,8 @@ function extractRawRecords(full) {
         activities.push({ year, month, t0, t1, startLL, endLL, distKm });
       }
     }
+  } else if (hasRawSignals || hasLocationProfile) {
+    format = "semanticSegments";
   } else {
     throw new Error(
       "Unsupported JSON format. Please upload a Google Maps Timeline.json file (containing \"semanticSegments\" or \"timelineObjects\")."
@@ -304,8 +314,19 @@ function extractRawRecords(full) {
   }
 
   if (!activities.length) {
+    const hasAnyRecords =
+      (hasSemanticSegments && full.semanticSegments.length > 0) ||
+      (hasTimelineObjects && full.timelineObjects.length > 0) ||
+      (hasRawSignals && full.rawSignals.length > 0);
+
+    if (!hasAnyRecords) {
+      throw new Error(
+        "This Timeline.json file is empty — it has no saved location history. Google Maps Timeline was likely never turned on for this account (or its history was cleared/auto-deleted)."
+      );
+    }
+
     throw new Error(
-      "No trips were found in this file. Make sure Google Maps Timeline was turned on and you exported Timeline.json."
+      "No trips were found in this Timeline.json file. Your export contains location data, but no recorded trips to animate."
     );
   }
 
